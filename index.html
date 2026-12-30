@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>音阶练耳 · 单音与音组</title>
+<style>
+  :root{
+    --ink:#40375a;
+    --muted:#8f84a8;
+    --pink:#ff7aa2;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;
+    min-height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:22px 14px 32px;
+    color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(circle at 12% 6%, #ffe5ef 0, rgba(255,229,239,0) 44%),
+      radial-gradient(circle at 90% 8%, #e2f2ff 0, rgba(226,242,255,0) 42%),
+      radial-gradient(circle at 50% 104%, #e8fff3 0, rgba(232,255,243,0) 58%),
+      #fffdfa;
+    overflow-x:hidden;
+  }
+
+  /* ===== 背景漂浮音符 ===== */
+  .bubbles{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+  .bubbles span{
+    position:absolute;left:var(--x);top:var(--y);
+    font-size:calc(26px * var(--s));
+    color:var(--col);
+    opacity:.8;
+    animation:drift 9s ease-in-out infinite;
+    animation-delay:var(--d);
+  }
+  @keyframes drift{
+    0%,100%{transform:translateY(0) rotate(-8deg)}
+    50%{transform:translateY(-16px) rotate(10deg)}
+  }
+
+  /* ===== 主卡片 ===== */
+  .app{
+    position:relative;z-index:2;
+    width:min(560px,100%);
+    margin:auto;              /* 内容超高时从顶部开始，避免被裁切 */
+    background:rgba(255,255,255,.86);
+    border:2px solid #ffe7f0;
+    border-radius:34px;
+    padding:22px 20px 18px;
+    box-shadow:
+      0 22px 46px -22px rgba(120,90,140,.42),
+      0 4px 14px -8px rgba(255,140,175,.35),
+      inset 0 2px 0 #fff;
+    backdrop-filter:blur(6px);
+  }
+
+  header{text-align:center;margin-bottom:12px}
+  h1{
+    margin:0;
+    font-size:clamp(20px,5vw,25px);
+    letter-spacing:.6px;
+    font-weight:800;
+  }
+  .sub{
+    margin:6px 0 0;
+    font-size:12.5px;
+    color:var(--muted);
+    letter-spacing:.3px;
+  }
+
+  /* ===== 模式切换 ===== */
+  .tabs{
+    display:flex;
+    gap:4px;
+    padding:4px;
+    background:#f6f1ff;
+    border-radius:999px;
+    margin:0 auto 14px;
+    max-width:360px;
+  }
+  .tab{
+    flex:1;
+    border:none;
+    background:transparent;
+    font-family:inherit;
+    font-size:13px;
+    font-weight:700;
+    color:#9a8db6;
+    padding:8px 4px;
+    border-radius:999px;
+    cursor:pointer;
+    transition:background .2s,color .2s,box-shadow .2s;
+    letter-spacing:.5px;
+  }
+  .tab.on{
+    background:#fff;
+    color:#e8668f;
+    box-shadow:0 3px 8px -3px rgba(200,120,160,.5);
+  }
+  .tabs.shake{animation:shake .36s ease}
+
+  /* ===== 数据条 ===== */
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:14px}
+  .stat{
+    background:#fff;
+    border:2px dashed #ffe1ec;
+    border-radius:18px;
+    padding:8px 4px 7px;
+    text-align:center;
+  }
+  .stat .k{display:block;font-size:11px;color:var(--muted);letter-spacing:1px}
+  .stat .v{
+    display:block;margin-top:1px;font-size:19px;font-weight:800;line-height:1.2;
+    font-variant-numeric:tabular-nums;
+  }
+  #score{color:#ff6f9c}
+  #streak{color:#f5a43f}
+  #acc{color:#3fb98a}
+  .bump{animation:bump .34s ease}
+  @keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+
+  .panel[hidden]{display:none}
+
+  /* ===== 播放区 ===== */
+  .player{display:flex;flex-direction:column;align-items:center;gap:9px}
+  .play-btn{
+    position:relative;
+    width:clamp(104px,26vw,126px);
+    height:clamp(104px,26vw,126px);
+    border:none;
+    border-radius:50%;
+    cursor:pointer;
+    display:grid;
+    place-content:center;
+    color:#fff;
+    font-family:inherit;
+    background:linear-gradient(155deg,#ffc0d3 0%,#ff92b3 46%,#ff6f9c 100%);
+    box-shadow:
+      0 0 0 7px #fff,
+      0 0 0 9px #ffe3ee,
+      0 16px 26px -12px rgba(255,110,155,.85),
+      inset 0 -7px 12px rgba(180,50,95,.18),
+      inset 0 4px 8px rgba(255,255,255,.5);
+    transition:transform .14s ease, box-shadow .2s ease;
+  }
+  .play-btn:active{transform:scale(.96)}
+  .play-btn .ico{
+    display:block;
+    width:clamp(32px,9vw,40px);
+    height:clamp(32px,9vw,40px);
+    margin:0 auto 3px;
+    filter:drop-shadow(0 2px 3px rgba(150,40,80,.25));
+  }
+  .play-btn .lbl{font-size:12.5px;font-weight:700;letter-spacing:1px;opacity:.95}
+  .play-btn::after{
+    content:"";position:absolute;inset:-9px;border-radius:50%;
+    border:3px solid #ffb7cf;opacity:0;
+  }
+  .play-btn.playing::after{animation:ring .95s ease-out}
+  .play-btn.playing{animation:pulseBtn .62s ease}
+  @keyframes ring{0%{transform:scale(.86);opacity:.95}100%{transform:scale(1.4);opacity:0}}
+  @keyframes pulseBtn{0%{transform:scale(1)}45%{transform:scale(1.045)}100%{transform:scale(1)}}
+
+  .meta{
+    min-height:17px;
+    font-size:11.5px;
+    font-weight:700;
+    color:#a99dc2;
+    letter-spacing:.4px;
+    text-align:center;
+    margin:0;
+  }
+  .meta i{font-style:normal;color:#e082a6}
+
+  .hint{
+    min-height:22px;
+    font-size:14px;
+    font-weight:600;
+    color:var(--muted);
+    text-align:center;
+    line-height:1.45;
+    padding:0 4px;
+    transition:color .2s;
+    margin:0;
+  }
+  .hint.good{color:#2aa877}
+  .hint.bad{color:#e4638a}
+
+  .ghost{
+    border:none;
+    background:#f4efff;
+    color:#7d6ca8;
+    font-family:inherit;
+    font-size:12.5px;
+    font-weight:600;
+    padding:7px 14px;
+    border-radius:999px;
+    cursor:pointer;
+    transition:background .18s,transform .12s;
+  }
+  .ghost:hover{background:#ece3ff}
+  .ghost:active{transform:translateY(1px)}
+
+  /* ===== 开始答题 ===== */
+  .start{
+    font-family:inherit;
+    font-size:13.5px;
+    font-weight:800;
+    letter-spacing:.6px;
+    border:none;
+    border-radius:999px;
+    padding:10px 26px;
+    cursor:pointer;
+    color:#fff;
+    background:linear-gradient(155deg,#9ed2ff,#6aa6ff);
+    box-shadow:0 10px 20px -10px rgba(90,140,240,.95), inset 0 2px 0 rgba(255,255,255,.55);
+    transition:transform .12s, box-shadow .18s, background .2s, color .2s;
+  }
+  .start:active{transform:translateY(1px)}
+  .start.done{
+    background:linear-gradient(155deg,#f6f1ff,#e9e0ff);
+    color:#7d6ca8;
+    box-shadow:0 2px 0 #e6dcf5;
+    font-size:12.5px;
+    padding:8px 18px;
+  }
+  .play-btn:disabled{
+    cursor:not-allowed;
+    opacity:.55;
+    filter:grayscale(.2);
+  }
+  .panel.locked .answers,
+  .panel.locked .octs,
+  .panel.locked .slots,
+  .panel.locked .actions{opacity:.38;pointer-events:none;filter:saturate(.55)}
+
+  /* ===== 设置区 ===== */
+  .settings{
+    background:#fdf8ff;
+    border:2px dashed #efe3f7;
+    border-radius:20px;
+    padding:9px 11px;
+    display:grid;
+    gap:6px;
+    margin-bottom:12px;
+  }
+  .srow{display:flex;align-items:center;gap:8px}
+  .srow .sl{
+    flex:none;width:32px;
+    font-size:11px;font-weight:800;letter-spacing:.5px;color:#b0a3c9;
+  }
+  .seg{flex:1;display:flex;gap:5px;min-width:0}
+  .seg button{
+    flex:1 1 0;min-width:0;
+    font-family:inherit;font-size:11.5px;font-weight:700;
+    border:2px solid #f1e7f8;background:#fff;color:#9487b0;
+    padding:5px 2px;border-radius:999px;cursor:pointer;line-height:1.35;
+    text-align:center;white-space:nowrap;
+    transition:all .15s;
+  }
+  .seg button:hover{border-color:#e7d6f5;color:#7c6c9c}
+  .seg button.on{
+    background:#ffdfeb;border-color:#ff9cbb;color:#dd3f74;
+    box-shadow:0 2px 0 #ffc4d8;
+  }
+
+  /* ===== 答案槽 ===== */
+  .slots{
+    display:flex;
+    justify-content:center;
+    gap:6px;
+    margin:14px 0 2px;
+    min-height:46px;
+    flex-wrap:wrap;
+  }
+  .slot{
+    width:46px;height:46px;
+    border-radius:15px;
+    border:2px dashed #e9d9ef;
+    background:#fff;
+    color:#c0b4d1;
+    font-family:inherit;
+    font-size:13px;
+    font-weight:800;
+    display:grid;
+    place-items:center;
+    cursor:pointer;
+    transition:.15s;
+    padding:0;
+  }
+  .slot.filled{
+    border-style:solid;border-color:#ffb3cb;background:#fff2f7;color:#e4578a;
+  }
+  .slot.ok{
+    border-style:solid;border-color:#49c98d;background:#e8fff2;color:#2aa877;
+  }
+  .slot.no{
+    border-style:solid;border-color:#ff7f9d;background:#ffe3ea;color:#d94d72;
+  }
+  .slot:disabled{cursor:default}
+
+  /* ===== 答案区 ===== */
+  .answers{
+    display:grid;
+    grid-template-columns:repeat(7,minmax(0,1fr));
+    gap:clamp(5px,1.4vw,8px);
+    margin-top:12px;
+  }
+  .ans{
+    position:relative;
+    font-family:inherit;
+    border:2px solid var(--bd);
+    background:var(--bg);
+    color:var(--ink);
+    border-radius:16px;
+    padding:10px 0 8px;
+    cursor:pointer;
+    display:grid;
+    justify-items:center;
+    gap:1px;
+    box-shadow:0 4px 0 var(--sh);
+    transition:transform .13s ease, box-shadow .13s ease, background .2s, opacity .2s, filter .2s;
+  }
+  .ans .name{
+    font-size:clamp(11px,3vw,15px);
+    font-weight:800;
+    letter-spacing:.2px;
+    line-height:1.1;
+  }
+  .ans .num{
+    font-size:10px;
+    font-weight:700;
+    color:var(--muted);
+    opacity:.75;
+  }
+  .ans:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--sh)}
+  .ans:active{transform:translateY(3px);box-shadow:0 1px 0 var(--sh)}
+  .ans:disabled{opacity:.45;filter:saturate(.7);cursor:default;transform:none;box-shadow:0 4px 0 var(--sh)}
+
+  .answers.done .ans{pointer-events:none;opacity:.45;filter:saturate(.65)}
+  .ans.right{
+    background:#e8fff2 !important;
+    border-color:#49c98d !important;
+    box-shadow:0 4px 0 #a8e6c7,0 0 0 4px rgba(73,201,141,.16) !important;
+    animation:pop .38s ease;
+  }
+  .ans.miss{
+    background:#ffe3ea !important;
+    border-color:#ff7f9d !important;
+    box-shadow:0 4px 0 #ffbccb !important;
+    animation:shake .38s ease;
+  }
+  .ans .tick{
+    position:absolute;top:-8px;right:-6px;
+    font-size:13px;display:none;
+  }
+  .ans.right .tick{display:block}
+
+  @keyframes pop{0%{transform:scale(.9)}55%{transform:scale(1.07)}100%{transform:scale(1)}}
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    25%{transform:translateX(-4px)}
+    60%{transform:translateX(4px)}
+    85%{transform:translateX(-2px)}
+  }
+
+  /* ===== 音区听写：三行答案 ===== */
+  .slots.adv{min-height:54px}
+  .slots.adv .slot{width:50px;height:50px;padding:0;gap:0;align-content:center;line-height:1}
+  .slot .sn{font-size:12.5px;font-weight:800}
+  .slot .so{font-size:9.5px;font-weight:700;opacity:.78;margin-top:1px}
+
+  .octs{margin-top:12px;display:grid;gap:7px}
+  .octrow{display:flex;align-items:center;gap:6px}
+  .octlab{
+    flex:none;width:18px;text-align:center;
+    font-size:11.5px;font-weight:800;color:#b0a3c9;
+  }
+  .octrow.o3 .octlab{color:#4fa5d8}
+  .octrow.o4 .octlab{color:#e8668f}
+  .octrow.o5 .octlab{color:#8f7fe8}
+  .seg7{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;min-width:0}
+  .ans.sm{padding:8px 0 7px;border-radius:12px;box-shadow:0 3px 0 var(--sh)}
+  .ans.sm .name{font-size:clamp(9.5px,2.5vw,12px);line-height:1}
+  .ans.sm:hover{transform:translateY(-1px);box-shadow:0 4px 0 var(--sh)}
+  .ans.sm:active{transform:translateY(2px);box-shadow:0 1px 0 var(--sh)}
+  .octs.done .ans{pointer-events:none;opacity:.45;filter:saturate(.65)}
+
+  /* ===== 操作按钮 ===== */
+  .actions{display:flex;justify-content:center;gap:9px;margin-top:14px}
+  .act{
+    font-family:inherit;font-size:13px;font-weight:800;
+    border:none;border-radius:999px;padding:10px 24px;cursor:pointer;
+    transition:transform .12s,opacity .18s,background .18s;
+    letter-spacing:.5px;
+  }
+  .act:active{transform:translateY(1px)}
+  .act.primary{
+    background:linear-gradient(155deg,#ffb0c8,#ff7fa6);
+    color:#fff;
+    box-shadow:0 8px 16px -8px rgba(255,110,155,.95);
+  }
+  .act.primary:disabled{
+    background:#f1e9f5;color:#c2b5ce;box-shadow:none;cursor:not-allowed;
+  }
+  .act.sub{background:#f6f1ff;color:#7d6ca8}
+
+  /* ===== 底部 ===== */
+  footer{
+    margin-top:14px;
+    padding-top:11px;
+    border-top:2px dashed #f7e6ee;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+  }
+  .tip{font-size:11px;color:#b0a6c2;line-height:1.5}
+  .tip b{color:#9a8fb2}
+  .reset{
+    flex:none;
+    border:none;
+    background:#fff0f5;
+    color:#e66d94;
+    font-family:inherit;
+    font-size:12.5px;
+    font-weight:700;
+    padding:8px 14px;
+    border-radius:999px;
+    cursor:pointer;
+    transition:background .18s,transform .12s;
+  }
+  .reset:hover{background:#ffe3ec}
+  .reset:active{transform:translateY(1px)}
+
+  /* ===== 撒花 ===== */
+  .confetti{
+    position:fixed;top:16vh;z-index:99;
+    pointer-events:none;
+    opacity:0;
+    animation:fall 1.6s ease-in forwards;
+  }
+  @keyframes fall{
+    0%{opacity:0;transform:translate(0,0) rotate(0)}
+    12%{opacity:1}
+    100%{opacity:0;transform:translate(var(--dx),58vh) rotate(240deg)}
+  }
+
+  @media (max-width:400px){
+    .app{padding:18px 13px 14px;border-radius:28px}
+    .ans{padding:9px 0 7px;border-radius:14px;box-shadow:0 3px 0 var(--sh)}
+    .stat .k{font-size:10px}
+    .stat .v{font-size:17px}
+    .srow .sl{width:26px;font-size:10px}
+    .seg button{font-size:11px}
+    .slot{width:40px;height:40px;font-size:12px;border-radius:13px}
+    .slots.adv .slot{width:45px;height:45px}
+    .act{padding:9px 18px;font-size:12.5px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition:none !important}
+  }
+</style>
+</head>
+<body>
+
+<div class="bubbles" aria-hidden="true">
+  <span style="--x:6%;--y:14%;--s:1;--d:0s;--col:#ffc7da">♪</span>
+  <span style="--x:86%;--y:10%;--s:1.3;--d:1.2s;--col:#ffd7b0">♫</span>
+  <span style="--x:12%;--y:74%;--s:1.15;--d:2.1s;--col:#bfe4fa">♪</span>
+  <span style="--x:92%;--y:66%;--s:.95;--d:.6s;--col:#d5cdf8">♩</span>
+  <span style="--x:78%;--y:88%;--s:1.05;--d:1.8s;--col:#c8eeda">♬</span>
+  <span style="--x:4%;--y:42%;--s:.8;--d:2.6s;--col:#ffd9e6">♪</span>
+</div>
+
+<main class="app">
+  <header>
+    <h1><span aria-hidden="true">🎹</span> 音阶练耳</h1>
+    <p class="sub">单音辨唱名 · 音组听写 · 音区听写</p>
+  </header>
+
+  <div class="tabs" id="tabs">
+    <button class="tab on" type="button" data-mode="single">单音听辨</button>
+    <button class="tab" type="button" data-mode="interval">音组听写</button>
+    <button class="tab" type="button" data-mode="adv">音区听写</button>
+  </div>
+
+  <section class="stats" aria-label="成绩">
+    <div class="stat"><span class="k">得分</span><span class="v" id="score">0</span></div>
+    <div class="stat"><span class="k">连对</span><span class="v" id="streak">0</span></div>
+    <div class="stat"><span class="k">正确率</span><span class="v" id="acc">--</span></div>
+  </section>
+
+  <!-- ===== 面板：单音 ===== -->
+  <section class="panel" id="panelSingle">
+    <div class="player">
+      <button class="start" id="startSingle" type="button">▶ 开始答题</button>
+      <button class="play-btn" id="playSingle" type="button" aria-label="播放音符" disabled>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round">
+            <path d="M4.2 15.2v-3.1a7.8 7.8 0 0 1 15.6 0v3.1"/>
+            <rect x="2.4" y="14" width="4.6" height="7.2" rx="2.3" fill="#fff" stroke="none"/>
+            <rect x="17" y="14" width="4.6" height="7.2" rx="2.3" fill="#fff" stroke="none"/>
+          </svg>
+        </span>
+        <span class="lbl" id="labelSingle">听一听</span>
+      </button>
+      <p class="hint" id="hintSingle">点击按钮，听听是哪个音</p>
+    </div>
+    <div class="answers" id="answersSingle" aria-label="选择唱名"></div>
+  </section>
+
+  <!-- ===== 面板：音组听写 ===== -->
+  <section class="panel locked" id="panelInterval" hidden>
+    <div class="settings">
+      <div class="srow">
+        <span class="sl">主音</span>
+        <div class="seg" data-group="tonic">
+          <button type="button" data-v="do" class="on">do</button>
+          <button type="button" data-v="mi">mi</button>
+          <button type="button" data-v="la">la</button>
+        </div>
+      </div>
+      <div class="srow">
+        <span class="sl">音数</span>
+        <div class="seg" data-group="count">
+          <button type="button" data-v="2">2 个</button>
+          <button type="button" data-v="3">3 个</button>
+          <button type="button" data-v="4" class="on">4 个</button>
+          <button type="button" data-v="5">5 个</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="player">
+      <button class="start" id="startInterval" type="button">▶ 开始答题</button>
+      <button class="play-btn" id="playInterval" type="button" aria-label="播放这组音" disabled>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round">
+            <path d="M9.2 17.4V6.3l8.6-1.7v11"/>
+            <circle cx="6.8" cy="17.6" r="2.5" fill="#fff" stroke="none"/>
+            <circle cx="15.4" cy="15.9" r="2.5" fill="#fff" stroke="none"/>
+          </svg>
+        </span>
+        <span class="lbl" id="labelInterval">听这组音</span>
+      </button>
+      <p class="meta" id="metaInterval">主音 do · 4 个音</p>
+      <p class="hint" id="hintInterval">点按钮听一组音，按顺序填出唱名</p>
+      <button class="ghost" id="tonicBtn" type="button">🎵 听一下主音</button>
+    </div>
+
+    <div class="slots" id="slots" aria-label="作答区"></div>
+    <div class="answers" id="answersInterval" aria-label="选择唱名"></div>
+
+    <div class="actions">
+      <button class="act sub" id="clearBtn" type="button">清空</button>
+      <button class="act primary" id="submitBtn" type="button" disabled>提交</button>
+    </div>
+  </section>
+
+  <!-- ===== 面板：音区听写（进阶） ===== -->
+  <section class="panel locked" id="panelAdv" hidden>
+    <div class="settings">
+      <div class="srow">
+        <span class="sl">主音</span>
+        <div class="seg" data-group="tonic2">
+          <button type="button" data-v="do" class="on">do</button>
+          <button type="button" data-v="mi">mi</button>
+          <button type="button" data-v="la">la</button>
+        </div>
+      </div>
+      <div class="srow">
+        <span class="sl">音数</span>
+        <div class="seg" data-group="count2">
+          <button type="button" data-v="2">2 个</button>
+          <button type="button" data-v="3">3 个</button>
+          <button type="button" data-v="4" class="on">4 个</button>
+          <button type="button" data-v="5">5 个</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="player">
+      <button class="start" id="startAdv" type="button">▶ 开始答题</button>
+      <button class="play-btn" id="playAdv" type="button" aria-label="播放这组音" disabled>
+        <span class="ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round">
+            <path d="M9.2 17.4V6.3l8.6-1.7v11"/>
+            <circle cx="6.8" cy="17.6" r="2.5" fill="#fff" stroke="none"/>
+            <circle cx="15.4" cy="15.9" r="2.5" fill="#fff" stroke="none"/>
+            <path d="M20.4 4.2v4.2M22.5 6.3h-4.2" stroke-width="1.7"/>
+          </svg>
+        </span>
+        <span class="lbl" id="labelAdv">听这组音</span>
+      </button>
+      <p class="meta" id="metaAdv">主音 do · 4 个音 · 含低中高音区</p>
+      <p class="hint" id="hintAdv">听一组音，按顺序点出「音区 + 唱名」</p>
+      <button class="ghost" id="tonicBtn2" type="button">🎹 听三个主音（低 / 中 / 高）</button>
+    </div>
+
+    <div class="slots adv" id="slots2" aria-label="作答区"></div>
+    <div class="octs" id="answersAdv" aria-label="选择音区与唱名"></div>
+
+    <div class="actions">
+      <button class="act sub" id="clearBtn2" type="button">清空</button>
+      <button class="act primary" id="submitBtn2" type="button" disabled>提交</button>
+    </div>
+  </section>
+
+  <footer>
+    <span class="tip" id="tip">答对 <b>+10 分</b> · 答错不扣分<br>键盘 <b>1–7</b> 填音，<b>空格</b> 重听，<b>回车</b> 提交</span>
+    <button class="reset" id="resetBtn" type="button">重新开始</button>
+  </footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ================= 数据 ================= */
+  // 单音：C 大调 1–7 级（C4–B4）
+  var NOTES = [
+    { name: 'do',  num: '1', freq: 261.63, c: '#ff8fae', bg: '#ffe6ee', sh: '#f5b3c6' },
+    { name: 're',  num: '2', freq: 293.66, c: '#ffa96b', bg: '#ffeadb', sh: '#f6c8a4' },
+    { name: 'mi',  num: '3', freq: 329.63, c: '#eec93c', bg: '#fff7d9', sh: '#e6d391' },
+    { name: 'fa',  num: '4', freq: 349.23, c: '#5fc389', bg: '#e3f7ec', sh: '#a9dcc0' },
+    { name: 'sol', num: '5', freq: 392.00, c: '#56b7e0', bg: '#e3f4fd', sh: '#a4d5ea' },
+    { name: 'la',  num: '6', freq: 440.00, c: '#9a8bef', bg: '#ece8ff', sh: '#c6bcf5' },
+    { name: 'si',  num: '7', freq: 493.88, c: '#eb7fbe', bg: '#ffe6f6', sh: '#f2b4da' }
+  ];
+
+  // 主音 → 音级音高（C 大调白键），音级 1–7
+  var TONIC_PC = { do: 0, mi: 4, la: 9 };
+  var SCALE_OFFSETS = {
+    do: [0, 2, 4, 5, 7, 9, 11],   // C D E F G A B
+    mi: [0, 1, 3, 5, 7, 8, 10],   // E F G A B C D
+    la: [0, 2, 3, 5, 7, 8, 10]    // A B C D E F G
+  };
+  // 音级(音高class) → 唱名按钮下标
+  var PC_TO_SOL = { 0: 0, 2: 1, 4: 2, 5: 3, 7: 4, 9: 5, 11: 6 };
+
+  /* ================= 钢琴音色合成 ================= */
+  var actx = null, dry = null, wetSend = null, noiseBuf = null;
+
+  var PARTIALS = [
+    [1, 1.00, 2.9], [2, 0.52, 2.10], [3, 0.30, 1.55], [4, 0.18, 1.15],
+    [5, 0.11, 0.88], [6, 0.07, 0.72], [7, 0.045, 0.62], [8, 0.030, 0.52]
+  ];
+
+  /* iOS 静音拨片兼容：
+     iOS 上 Web Audio 默认走“环境音”通道，会跟随侧边静音开关。
+     先让一个静音的 <audio> 真正播放一次，能把音频会话切到“播放”通道，
+     多数情况下即使手机在振动模式也能出声。*/
+  var sessionAudio = null;
+
+  function isIOS() {
+    var ua = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  }
+
+  function silentWavURL() {
+    var sr = 8000, len = 800;
+    var buf = new ArrayBuffer(44 + len);
+    var v = new DataView(buf);
+    function str(off, s) { for (var i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + len, true); str(8, 'WAVE');
+    str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    str(36, 'data'); v.setUint32(40, len, true);
+    for (var i = 0; i < len; i++) v.setUint8(44 + i, 128);  // 8bit 静音
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+
+  function unlockSilentSwitch() {
+    // Safari 16.4+ 有正式的音频会话接口：设为 playback 后不再跟随静音拨片
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    } catch (e) { /* 忽略 */ }
+    if (!isIOS()) return;
+    if (sessionAudio) {
+      if (sessionAudio.paused) {
+        var p0 = sessionAudio.play();
+        if (p0 && p0.catch) p0.catch(function () {});
+      }
+      return;
+    }
+    try {
+      var a = document.createElement('audio');
+      a.setAttribute('playsinline', '');
+      a.setAttribute('webkit-playsinline', '');
+      a.loop = true;
+      a.preload = 'auto';
+      a.volume = 0.001;
+      a.src = silentWavURL();
+      a.style.cssText = 'position:fixed;left:-9999px;width:1px;height:1px;opacity:0';
+      document.body.appendChild(a);
+      var kick = function () {
+        var p = a.play();
+        if (p && p.catch) p.catch(function () {});
+      };
+      a.addEventListener('canplay', kick, { once: true });
+      kick();
+      sessionAudio = a;
+    } catch (e) { /* 不支持就算了 */ }
+  }
+
+  function initAudio() {
+    unlockSilentSwitch();
+    if (actx) {
+      if (actx.state === 'suspended') actx.resume();
+      return true;
+    }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    actx = new AC();
+
+    var comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.knee.value = 24;
+    comp.ratio.value = 3;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.25;
+    comp.connect(actx.destination);
+
+    dry = actx.createGain();
+    dry.gain.value = 0.55;
+    dry.connect(comp);
+
+    var conv = actx.createConvolver();
+    conv.buffer = makeIR(1.9, 2.6);
+    var wet = actx.createGain();
+    wet.gain.value = 0.45;
+    wetSend = actx.createGain();
+    wetSend.gain.value = 1;
+    wetSend.connect(conv);
+    conv.connect(wet);
+    wet.connect(comp);
+    return true;
+  }
+
+  function makeIR(dur, decay) {
+    var len = Math.floor(actx.sampleRate * dur);
+    var buf = actx.createBuffer(2, len, actx.sampleRate);
+    for (var ch = 0; ch < 2; ch++) {
+      var d = buf.getChannelData(ch);
+      for (var i = 0; i < len; i++) {
+        var t = i / len;
+        d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, decay);
+      }
+    }
+    return buf;
+  }
+
+  function getNoise() {
+    if (noiseBuf) return noiseBuf;
+    var len = Math.floor(actx.sampleRate * 0.4);
+    noiseBuf = actx.createBuffer(1, len, actx.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return noiseBuf;
+  }
+
+  function playPiano(freq, when, vel) {
+    if (!actx) return;
+    vel = vel === undefined ? 1 : vel;
+    var t0 = when === undefined ? actx.currentTime : when;
+
+    var out = actx.createGain();
+    out.gain.value = vel;
+    out.connect(dry);
+    out.connect(wetSend);
+
+    for (var i = 0; i < PARTIALS.length; i++) {
+      var n = PARTIALS[i][0], amp = PARTIALS[i][1], dec = PARTIALS[i][2];
+      // 基频严格等于标准音高；只有泛音带钢琴固有的轻微不谐和
+      var stretch = n === 1 ? 1 : Math.sqrt(1 + 0.00038 * n * n);
+      var f = freq * n * stretch;
+      var osc = actx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f, t0);
+      var g = actx.createGain();
+      var peak = amp * 0.2;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dec);
+      osc.connect(g);
+      g.connect(out);
+      osc.start(t0);
+      osc.stop(t0 + dec + 0.05);
+    }
+
+    // 中心弦左右各一根边弦，对称微失谐：有真钢琴的“晃动感”，平均音高不偏
+    var sideOffsets = [-0.28, 0.28];
+    for (var k = 0; k < sideOffsets.length; k++) {
+      var osc2 = actx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(freq + sideOffsets[k], t0);
+      var g2 = actx.createGain();
+      var peak2 = 0.075;
+      var dec2 = 2.4;
+      g2.gain.setValueAtTime(0.0001, t0);
+      g2.gain.exponentialRampToValueAtTime(peak2, t0 + 0.012);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t0 + dec2);
+      osc2.connect(g2);
+      g2.connect(out);
+      osc2.start(t0);
+      osc2.stop(t0 + dec2 + 0.05);
+    }
+
+    var src = actx.createBufferSource();
+    src.buffer = getNoise();
+    var bp = actx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = Math.min(freq * 6, 8000);
+    bp.Q.value = 0.9;
+    var ng = actx.createGain();
+    ng.gain.setValueAtTime(0.05, t0);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
+    src.connect(bp);
+    bp.connect(ng);
+    ng.connect(out);
+    src.start(t0);
+    src.stop(t0 + 0.1);
+  }
+
+  function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+  /* ================= DOM ================= */
+  var tabsEl = document.getElementById('tabs');
+  var tabBtns = tabsEl.querySelectorAll('.tab');
+  var panelSingle = document.getElementById('panelSingle');
+  var panelInterval = document.getElementById('panelInterval');
+  var panelAdv = document.getElementById('panelAdv');
+  var playSingle = document.getElementById('playSingle');
+  var playInterval = document.getElementById('playInterval');
+  var playAdv = document.getElementById('playAdv');
+  var labelSingle = document.getElementById('labelSingle');
+  var labelInterval = document.getElementById('labelInterval');
+  var labelAdv = document.getElementById('labelAdv');
+  var hintSingle = document.getElementById('hintSingle');
+  var hintInterval = document.getElementById('hintInterval');
+  var hintAdv = document.getElementById('hintAdv');
+  var metaInterval = document.getElementById('metaInterval');
+  var metaAdv = document.getElementById('metaAdv');
+  var answersSingle = document.getElementById('answersSingle');
+  var answersInterval = document.getElementById('answersInterval');
+  var answersAdv = document.getElementById('answersAdv');
+  var slotsEl = document.getElementById('slots');
+  var slots2El = document.getElementById('slots2');
+  var submitBtn = document.getElementById('submitBtn');
+  var submitBtn2 = document.getElementById('submitBtn2');
+  var clearBtn = document.getElementById('clearBtn');
+  var clearBtn2 = document.getElementById('clearBtn2');
+  var tonicBtn = document.getElementById('tonicBtn');
+  var tonicBtn2 = document.getElementById('tonicBtn2');
+  var scoreEl = document.getElementById('score');
+  var streakEl = document.getElementById('streak');
+  var accEl = document.getElementById('acc');
+  var startSingle = document.getElementById('startSingle');
+  var startInterval = document.getElementById('startInterval');
+  var startAdv = document.getElementById('startAdv');
+  var resetBtn = document.getElementById('resetBtn');
+  var tipEl = document.getElementById('tip');
+
+  /* ================= 全局状态 ================= */
+  var MODE = 'single';
+  var state = {
+    single:   { cur: -1,   answered: false, score: 0, streak: 0, correct: 0, total: 0 },
+    interval: { q: null,   input: [],       answered: false, score: 0, streak: 0, correct: 0, total: 0 },
+    adv:      { q: null,   input: [],       answered: false, score: 0, streak: 0, correct: 0, total: 0 }
+  };
+  var timers = { single: null, play: null };
+  var cfg = { tonic: 'do', count: 4 };
+  var cfg2 = { tonic: 'do', count: 4 };
+
+  var TIPS = {
+    single: '答对 <b>+10 分</b> · 答错不扣分<br>键盘 <b>1–7</b> 填音，<b>空格</b> 重听，<b>回车</b> 提交',
+    interval: '整组全对 <b>+10 分</b> · 答错不扣分<br>键盘 <b>1–7</b> 填音，<b>空格</b> 重听，<b>回车</b> 提交',
+    adv: '整组全对 <b>+10 分</b> · 音区也要对<br>键盘 <b>1–7</b> 中音、<b>Q–U 行</b> 低音、<b>A–J 行</b> 高音'
+  };
+
+  /* ================= 通用 UI ================= */
+  function setHint(el, text, cls) {
+    el.textContent = text;
+    el.className = 'hint' + (cls ? ' ' + cls : '');
+  }
+
+  function bump(el) {
+    el.classList.remove('bump');
+    void el.offsetWidth;
+    el.classList.add('bump');
+  }
+
+  function renderStats() {
+    var st = state[MODE];
+    scoreEl.textContent = st.score;
+    streakEl.textContent = st.streak;
+    accEl.textContent = st.total ? Math.round(st.correct / st.total * 100) + '%' : '--';
+  }
+
+  function pulse(btn) {
+    btn.classList.remove('playing');
+    void btn.offsetWidth;
+    btn.classList.add('playing');
+    clearTimeout(timers.play);
+    timers.play = setTimeout(function () { btn.classList.remove('playing'); }, 950);
+  }
+
+  function celebrate() {
+    var glyphs = ['♪', '♫', '✨', '🎵', '⭐', '💖'];
+    var colors = ['#ff8fae', '#ffb86b', '#5fc389', '#56b7e0', '#9a8bef', '#eb7fbe'];
+    for (var i = 0; i < 16; i++) {
+      var s = document.createElement('span');
+      s.className = 'confetti';
+      s.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+      s.style.left = (4 + Math.random() * 92) + 'vw';
+      s.style.fontSize = (14 + Math.random() * 18) + 'px';
+      s.style.color = colors[i % colors.length];
+      s.style.animationDelay = (Math.random() * 0.16) + 's';
+      s.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px');
+      document.body.appendChild(s);
+      (function (node) {
+        setTimeout(function () { node.remove(); }, 1900);
+      })(s);
+    }
+  }
+
+  function chime(ok, freq) {
+    if (!actx) return;
+    var t = actx.currentTime + 0.02;
+    if (ok) {
+      playPiano(783.99, t, 0.45);
+      playPiano(1046.5, t + 0.10, 0.38);
+    } else if (freq) {
+      playPiano(freq, t + 0.28, 0.85);
+    } else {
+      playPiano(196.00, t, 0.42);
+    }
+  }
+
+  /* ================= 单音模式 ================= */
+  var singleBtns = NOTES.map(function (note, i) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ans';
+    b.style.setProperty('--bd', note.c);
+    b.style.setProperty('--bg', note.bg);
+    b.style.setProperty('--sh', note.sh);
+    b.setAttribute('aria-label', '选择 ' + note.name);
+    b.innerHTML = '<span class="name">' + note.name + '</span>' +
+                  '<span class="num">' + note.num + '</span>' +
+                  '<span class="tick">✅</span>';
+    b.addEventListener('click', function () { chooseSingle(i); });
+    answersSingle.appendChild(b);
+    return b;
+  });
+
+  function newSingleQ() {
+    var st = state.single;
+    var idx = Math.floor(Math.random() * 7);
+    if (idx === st.cur) idx = (idx + 1 + Math.floor(Math.random() * 6)) % 7;
+    st.cur = idx;
+    st.answered = false;
+    answersSingle.classList.remove('done');
+    singleBtns.forEach(function (b) { b.classList.remove('right', 'miss'); });
+    labelSingle.textContent = '再听一次';
+    setHint(hintSingle, '仔细听，这是哪个音呢？', '');
+  }
+
+  function playSingleQ() {
+    var st = state.single;
+    if (st.cur < 0) return;
+    if (!initAudio()) { setHint(hintSingle, '当前浏览器不支持音频播放哦', 'bad'); return; }
+    playPiano(NOTES[st.cur].freq, actx.currentTime + 0.03, 1);
+    pulse(playSingle);
+  }
+
+  function handlePlaySingle() {
+    if (MODE !== 'single') return;
+    if (!STARTED.single) { setHint(hintSingle, GATE_HINT, ''); return; }
+    var st = state.single;
+    clearTimeout(timers.single);
+    initAudio();
+    if (st.cur < 0 || st.answered) newSingleQ();
+    playSingleQ();
+  }
+
+  playSingle.addEventListener('click', handlePlaySingle);
+
+  function chooseSingle(i) {
+    if (MODE !== 'single') return;
+    var st = state.single;
+    if (st.cur < 0) { setHint(hintSingle, '先点上面的按钮，听一个音吧～', ''); return; }
+    if (st.answered) return;
+    st.answered = true;
+    st.total++;
+    answersSingle.classList.add('done');
+
+    var right = i === st.cur;
+
+    if (right) {
+      st.correct++;
+      st.score += 10;
+      st.streak++;
+      singleBtns[i].classList.add('right');
+      setHint(hintSingle, '答对啦！这是 ' + NOTES[st.cur].name + ' 🎉 +10 分', 'good');
+      renderStats();
+      bump(scoreEl); bump(streakEl);
+      celebrate();
+      chime(true);
+    } else {
+      st.streak = 0;
+      singleBtns[i].classList.add('miss');
+      singleBtns[st.cur].classList.add('right');
+      setHint(hintSingle, '再听听看～ 正确答案是 ' + NOTES[st.cur].name + ' 哦', 'bad');
+      renderStats();
+      chime(false, NOTES[st.cur].freq);
+    }
+
+    clearTimeout(timers.single);
+    timers.single = setTimeout(function () {
+      if (MODE !== 'single') return;
+      newSingleQ();
+      playSingleQ();
+      setHint(hintSingle, '下一题来啦，仔细听～', '');
+    }, right ? 1600 : 2400);
+  }
+
+  /* ================= 开始答题：先听一遍标准音阶 ================= */
+  var STARTED = { single: false, interval: false, adv: false };
+  var START_BTN = { single: startSingle, interval: startInterval, adv: startAdv };
+  var PLAY_BTN = { single: playSingle, interval: playInterval, adv: playAdv };
+  var PANEL_EL = { single: panelSingle, interval: panelInterval, adv: panelAdv };
+  var GATE_HINT = '先点「开始答题」，会先弹一遍标准音 do re mi fa sol la si';
+  var START_HINT = {
+    single: '标准音听完了，点上面的按钮听第一个音吧～',
+    interval: '标准音听完了，点上面的按钮听第一组音吧～',
+    adv: '标准音听完了，点上面的按钮听第一组音，注意音区哦～'
+  };
+
+  function playStdScale() {
+    if (!initAudio()) return;
+    var t = actx.currentTime + 0.06;
+    for (var i = 0; i < NOTES.length; i++) {
+      playPiano(NOTES[i].freq, t + i * 0.44, 0.9);
+    }
+  }
+
+  function syncStartUI(mode) {
+    var on = STARTED[mode];
+    START_BTN[mode].textContent = on ? '🎼 再听一遍标准音阶' : '▶ 开始答题';
+    START_BTN[mode].classList.toggle('done', on);
+    PLAY_BTN[mode].disabled = !on;
+    PANEL_EL[mode].classList.toggle('locked', !on);
+  }
+
+  function handleStart(mode) {
+    if (STARTED[mode]) {
+      playStdScale();
+      pulse(PLAY_BTN[mode]);
+      setHint(HINTS[mode], 'do re mi fa sol la si —— 再听一遍，找找感觉', '');
+      return;
+    }
+    STARTED[mode] = true;
+    syncStartUI(mode);
+    playStdScale();
+    pulse(PLAY_BTN[mode]);
+    setHint(HINTS[mode], START_HINT[mode], '');
+  }
+
+  startSingle.addEventListener('click', function () { handleStart('single'); });
+  startInterval.addEventListener('click', function () { handleStart('interval'); });
+  startAdv.addEventListener('click', function () { handleStart('adv'); });
+
+  /* ================= 音组听写模式 ================= */
+  var dictBtns = NOTES.map(function (note, i) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ans';
+    b.style.setProperty('--bd', note.c);
+    b.style.setProperty('--bg', note.bg);
+    b.style.setProperty('--sh', note.sh);
+    b.setAttribute('aria-label', '填入 ' + note.name);
+    b.innerHTML = '<span class="name">' + note.name + '</span>' +
+                  '<span class="num">' + note.num + '</span>';
+    b.addEventListener('click', function () { fillSol(i); });
+    answersInterval.appendChild(b);
+    return b;
+  });
+
+  // 设置项（tonic/count 给音组听写，tonic2/count2 给音区听写）
+  Array.prototype.forEach.call(document.querySelectorAll('.seg'), function (seg) {
+    var group = seg.getAttribute('data-group');
+    var isAdv = group.charAt(group.length - 1) === '2';
+    var key = isAdv ? group.slice(0, -1) : group;
+    var bag = isAdv ? cfg2 : cfg;
+    Array.prototype.forEach.call(seg.querySelectorAll('button'), function (btn) {
+      btn.addEventListener('click', function () {
+        var raw = btn.getAttribute('data-v');
+        var val = key === 'count' ? parseInt(raw, 10) : raw;
+        if (bag[key] === val) return;
+        bag[key] = val;
+        Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b2) {
+          b2.classList.toggle('on', b2 === btn);
+        });
+        if (isAdv) {
+          if (MODE === 'adv') resetAdv('设置已更新，点按钮开始新的一组');
+        } else if (MODE === 'interval') {
+          resetDictation('设置已更新，点按钮开始新的一组');
+        }
+      });
+    });
+  });
+
+  function resetDictation(msg) {
+    var st = state.interval;
+    st.q = null;
+    st.input = [];
+    st.answered = false;
+    answersInterval.classList.remove('done');
+    dictBtns.forEach(function (b) { b.disabled = false; });
+    submitBtn.textContent = '提交';
+    submitBtn.disabled = true;
+    labelInterval.textContent = '听这组音';
+    renderSlots();
+    refreshMeta();
+    if (msg) setHint(hintInterval, msg, '');
+  }
+
+  function refreshMeta() {
+    var st = state.interval;
+    metaInterval.innerHTML = '主音 <i>' + cfg.tonic + '</i> · ' + (st.q ? st.q.notes.length : cfg.count) + ' 个音';
+  }
+
+  function newDictationQ() {
+    var st = state.interval;
+    var tonic = cfg.tonic;
+    var count = cfg.count;
+    var oct = pick([3, 4, 5]);                    // 音域随机
+    var baseMidi = 12 * (oct + 1) + TONIC_PC[tonic];
+    var offs = SCALE_OFFSETS[tonic];
+
+    var notes = [];
+    var prevDeg = -1;
+    for (var i = 0; i < count; i++) {
+      var deg;
+      do { deg = 1 + Math.floor(Math.random() * 7); } while (deg === prevDeg);
+      prevDeg = deg;
+      var midi = baseMidi + offs[deg - 1];
+      notes.push({ deg: deg, midi: midi, sol: PC_TO_SOL[midi % 12] });
+    }
+
+    st.q = { notes: notes, tonic: tonic, octave: oct };
+    st.input = [];
+    st.answered = false;
+    answersInterval.classList.remove('done');
+    dictBtns.forEach(function (b) { b.disabled = false; });
+    submitBtn.textContent = '提交';
+    submitBtn.disabled = true;
+    labelInterval.textContent = '再听一次';
+    renderSlots();
+    refreshMeta();
+    setHint(hintInterval, '仔细听，按顺序点出唱名再提交', '');
+  }
+
+  function renderSlots() {
+    var st = state.interval;
+    var n = st.q ? st.q.notes.length : cfg.count;
+    slotsEl.innerHTML = '';
+    for (var i = 0; i < n; i++) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'slot';
+      var v = st.input[i];
+      if (v === null || v === undefined) {
+        b.textContent = '?';
+      } else {
+        b.textContent = NOTES[v].name;
+        b.classList.add('filled');
+      }
+      if (st.answered && v !== null && v !== undefined) {
+        var ok = st.q.notes[i].sol === v;
+        b.classList.remove('filled');
+        b.classList.add(ok ? 'ok' : 'no');
+      }
+      if (st.answered) {
+        b.disabled = true;
+      } else {
+        (function (idx) {
+          b.addEventListener('click', function () {
+            state.interval.input[idx] = null;
+            renderSlots();
+            updateSubmit();
+          });
+        })(i);
+      }
+      slotsEl.appendChild(b);
+    }
+  }
+
+  function updateSubmit() {
+    var st = state.interval;
+    var full = st.q && st.input.length === st.q.notes.length;
+    for (var i = 0; i < st.input.length; i++) {
+      if (st.input[i] === null || st.input[i] === undefined) { full = false; break; }
+    }
+    submitBtn.disabled = !full;
+  }
+
+  function fillSol(solIdx) {
+    if (MODE !== 'interval') return;
+    var st = state.interval;
+    if (!st.q) { setHint(hintInterval, '先点上面的按钮，听一组音吧～', ''); return; }
+    if (st.answered) return;
+
+    // 填进第一个空位（点过的槽位可以清空，再接上）
+    var idx = -1;
+    for (var i = 0; i < st.q.notes.length; i++) {
+      if (st.input[i] === null || st.input[i] === undefined) { idx = i; break; }
+    }
+    if (idx === -1) {
+      if (st.input.length < st.q.notes.length) {
+        idx = st.input.length;
+      } else {
+        setHint(hintInterval, '位置填满了，点一下槽位可以改，或直接提交', '');
+        return;
+      }
+    }
+
+    st.input[idx] = solIdx;
+    renderSlots();
+    updateSubmit();
+
+    var full = true;
+    for (var j = 0; j < st.q.notes.length; j++) {
+      if (st.input[j] === null || st.input[j] === undefined) { full = false; break; }
+    }
+    if (full) setHint(hintInterval, '填满啦，点「提交」看看对不对', '');
+  }
+
+  function playDictation() {
+    var st = state.interval;
+    if (!st.q) return;
+    if (!initAudio()) { setHint(hintInterval, '当前浏览器不支持音频播放哦', 'bad'); return; }
+    var t = actx.currentTime + 0.08;
+    var gap = 0.62;
+    for (var i = 0; i < st.q.notes.length; i++) {
+      playPiano(mtof(st.q.notes[i].midi), t + i * gap, 0.95);
+    }
+    pulse(playInterval);
+  }
+
+  function handlePlayInterval() {
+    if (MODE !== 'interval') return;
+    if (!STARTED.interval) { setHint(hintInterval, GATE_HINT, ''); return; }
+    var st = state.interval;
+    initAudio();
+    if (!st.q || st.answered) newDictationQ();
+    playDictation();
+  }
+
+  playInterval.addEventListener('click', handlePlayInterval);
+
+  tonicBtn.addEventListener('click', function () {
+    if (!initAudio()) return;
+    var midi = 12 * ((state.interval.q ? state.interval.q.octave : 4) + 1) + TONIC_PC[cfg.tonic];
+    playPiano(mtof(midi), actx.currentTime + 0.03, 0.9);
+    setHint(hintInterval, '这是主音 ' + cfg.tonic + '，记住它的位置', '');
+  });
+
+  function solNames(notes) {
+    return notes.map(function (n) { return NOTES[n.sol].name; }).join(' ');
+  }
+  function degreeNames(notes) {
+    return notes.map(function (n) { return n.deg; }).join(' ');
+  }
+
+  function submitDictation() {
+    if (MODE !== 'interval') return;
+    var st = state.interval;
+    if (!st.q) { setHint(hintInterval, '先听一组音再提交哦', ''); return; }
+    if (st.answered) {                 // 此时按钮是「下一组」
+      newDictationQ();
+      playDictation();
+      return;
+    }
+    var full = st.input.length === st.q.notes.length;
+    if (!full) { setHint(hintInterval, '还有空位没填呢～', 'bad'); return; }
+
+    st.answered = true;
+    st.total++;
+
+    var okCount = 0;
+    for (var i = 0; i < st.q.notes.length; i++) {
+      if (st.q.notes[i].sol === st.input[i]) okCount++;
+    }
+    var allRight = okCount === st.q.notes.length;
+
+    if (allRight) {
+      st.correct++;
+      st.score += 10;
+      st.streak++;
+      setHint(hintInterval, '全对！' + solNames(st.q.notes) + ' 🎉 +10 分', 'good');
+      celebrate();
+      chime(true);
+    } else {
+      st.streak = 0;
+      setHint(hintInterval,
+        '对 ' + okCount + '/' + st.q.notes.length + ' 个 · 正确答案：' +
+        solNames(st.q.notes) + '（' + degreeNames(st.q.notes) + '）', 'bad');
+      chime(false);
+    }
+
+    renderSlots();
+    renderStats();
+    bump(scoreEl);
+    answersInterval.classList.add('done');
+    dictBtns.forEach(function (b) { b.disabled = true; });
+    labelInterval.textContent = '再听一次';
+    submitBtn.textContent = '下一组';
+    submitBtn.disabled = false;
+  }
+
+  submitBtn.addEventListener('click', submitDictation);
+
+  clearBtn.addEventListener('click', function () {
+    var st = state.interval;
+    if (st.answered || !st.q) return;
+    st.input = [];
+    renderSlots();
+    updateSubmit();
+    setHint(hintInterval, '已清空，重新填吧～', '');
+  });
+
+  /* ================= 音区听写模式（进阶） ================= */
+  var WHITE_PCS = [0, 2, 4, 5, 7, 9, 11];   // 三个主音（do/mi/la）都是白键调式
+  var OCT_LAB = { 3: '低', 4: '中', 5: '高' };
+  var advBtns = {};
+
+  // 三行答案：低 / 中 / 高
+  [3, 4, 5].forEach(function (oct) {
+    var row = document.createElement('div');
+    row.className = 'octrow o' + oct;
+
+    var lab = document.createElement('span');
+    lab.className = 'octlab';
+    lab.textContent = OCT_LAB[oct];
+
+    var box = document.createElement('div');
+    box.className = 'seg7';
+    NOTES.forEach(function (note, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'ans sm';
+      b.style.setProperty('--bd', note.c);
+      b.style.setProperty('--bg', note.bg);
+      b.style.setProperty('--sh', note.sh);
+      b.setAttribute('aria-label', '填入 ' + OCT_LAB[oct] + '音区 ' + note.name);
+      b.innerHTML = '<span class="name">' + note.name + '</span>';
+      b.addEventListener('click', function () { fillAdv(oct, i); });
+      box.appendChild(b);
+      advBtns[oct + '-' + i] = b;
+    });
+
+    row.appendChild(lab);
+    row.appendChild(box);
+    answersAdv.appendChild(row);
+  });
+
+  function answersAdvDone(done) {
+    answersAdv.classList.toggle('done', done);
+    for (var k in advBtns) if (advBtns.hasOwnProperty(k)) advBtns[k].disabled = done;
+  }
+
+  function resetAdv(msg) {
+    var st = state.adv;
+    st.q = null;
+    st.input = [];
+    st.answered = false;
+    answersAdvDone(false);
+    submitBtn2.textContent = '提交';
+    submitBtn2.disabled = true;
+    labelAdv.textContent = '听这组音';
+    renderSlots2();
+    refreshAdvMeta();
+    if (msg) setHint(hintAdv, msg, '');
+  }
+
+  function refreshAdvMeta() {
+    var st = state.adv;
+    metaAdv.innerHTML = '主音 <i>' + cfg2.tonic + '</i> · ' +
+      (st.q ? st.q.notes.length : cfg2.count) + ' 个音 · 含低中高音区';
+  }
+
+  function mkAdvNote(midi) {
+    return { midi: midi, sol: PC_TO_SOL[midi % 12], oct: Math.floor(midi / 12) - 1 };
+  }
+
+  function newAdvQ() {
+    var st = state.adv;
+    var count = cfg2.count;
+    var notes = [];
+    var prev = -1;
+
+    for (var i = 0; i < count; i++) {
+      var midi;
+      do { midi = 12 * (pick([3, 4, 5]) + 1) + pick(WHITE_PCS); } while (midi === prev);
+      prev = midi;
+      notes.push(mkAdvNote(midi));
+    }
+
+    // 3 个音以上时，强制至少跨两个音区，练起来才有意义
+    if (count >= 3) {
+      var uniq = {};
+      var j;
+      for (j = 0; j < notes.length; j++) uniq[notes[j].oct] = 1;
+      if (Object.keys(uniq).length < 2) {
+        var k = Math.floor(Math.random() * notes.length);
+        var alt = notes[k].oct;
+        while (alt === notes[k].oct) alt = pick([3, 4, 5]);
+        notes[k] = mkAdvNote(12 * (alt + 1) + (notes[k].midi % 12));
+      }
+    }
+
+    st.q = { notes: notes };
+    st.input = [];
+    st.answered = false;
+    answersAdvDone(false);
+    submitBtn2.textContent = '提交';
+    submitBtn2.disabled = true;
+    labelAdv.textContent = '再听一次';
+    renderSlots2();
+    refreshAdvMeta();
+    setHint(hintAdv, '仔细听，按顺序点「音区 + 唱名」', '');
+  }
+
+  function renderSlots2() {
+    var st = state.adv;
+    var n = st.q ? st.q.notes.length : cfg2.count;
+    slots2El.innerHTML = '';
+    for (var i = 0; i < n; i++) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'slot';
+      var v = st.input[i];
+
+      if (!v) {
+        b.textContent = '?';
+      } else {
+        b.innerHTML = '<span class="sn">' + NOTES[v.sol].name + '</span>' +
+                      '<span class="so">' + OCT_LAB[v.oct] + '</span>';
+        b.classList.add('filled');
+      }
+      if (st.answered && v) {
+        var q = st.q.notes[i];
+        var ok = (q.sol === v.sol && q.oct === v.oct);
+        b.classList.remove('filled');
+        b.classList.add(ok ? 'ok' : 'no');
+      }
+      if (st.answered) {
+        b.disabled = true;
+      } else {
+        (function (idx) {
+          b.addEventListener('click', function () {
+            state.adv.input[idx] = null;
+            renderSlots2();
+            updateSubmit2();
+          });
+        })(i);
+      }
+      slots2El.appendChild(b);
+    }
+  }
+
+  function updateSubmit2() {
+    var st = state.adv;
+    var full = !!st.q && st.input.length === st.q.notes.length;
+    for (var i = 0; i < st.input.length; i++) {
+      if (!st.input[i]) { full = false; break; }
+    }
+    submitBtn2.disabled = !full;
+  }
+
+  function fillAdv(oct, solIdx) {
+    if (MODE !== 'adv') return;
+    var st = state.adv;
+    if (!st.q) { setHint(hintAdv, '先点上面的按钮，听一组音吧～', ''); return; }
+    if (st.answered) return;
+
+    var idx = -1;
+    for (var i = 0; i < st.q.notes.length; i++) {
+      if (!st.input[i]) { idx = i; break; }
+    }
+    if (idx === -1) {
+      setHint(hintAdv, '位置填满了，点一下槽位可以改，或直接提交', '');
+      return;
+    }
+
+    st.input[idx] = { sol: solIdx, oct: oct };
+    renderSlots2();
+    updateSubmit2();
+
+    var full = true;
+    for (var j = 0; j < st.q.notes.length; j++) {
+      if (!st.input[j]) { full = false; break; }
+    }
+    if (full) setHint(hintAdv, '填满啦，点「提交」看看对不对', '');
+  }
+
+  function playAdvQ() {
+    var st = state.adv;
+    if (!st.q) return;
+    if (!initAudio()) { setHint(hintAdv, '当前浏览器不支持音频播放哦', 'bad'); return; }
+    var t = actx.currentTime + 0.08;
+    for (var i = 0; i < st.q.notes.length; i++) {
+      playPiano(mtof(st.q.notes[i].midi), t + i * 0.62, 0.95);
+    }
+    pulse(playAdv);
+  }
+
+  function handlePlayAdv() {
+    if (MODE !== 'adv') return;
+    if (!STARTED.adv) { setHint(hintAdv, GATE_HINT, ''); return; }
+    var st = state.adv;
+    initAudio();
+    if (!st.q || st.answered) newAdvQ();
+    playAdvQ();
+  }
+
+  playAdv.addEventListener('click', handlePlayAdv);
+
+  tonicBtn2.addEventListener('click', function () {
+    if (!initAudio()) return;
+    var pc = TONIC_PC[cfg2.tonic];
+    var t = actx.currentTime + 0.05;
+    [3, 4, 5].forEach(function (o, i) {
+      playPiano(mtof(12 * (o + 1) + pc), t + i * 0.62, 0.9);
+    });
+    setHint(hintAdv, '主音 ' + cfg2.tonic + ' 的低 / 中 / 高，记住三个音区的位置', '');
+  });
+
+  function advText(notes) {
+    return notes.map(function (n) {
+      return NOTES[n.sol].name + '(' + OCT_LAB[n.oct] + ')';
+    }).join(' ');
+  }
+
+  function submitAdv() {
+    if (MODE !== 'adv') return;
+    var st = state.adv;
+    if (!st.q) { setHint(hintAdv, '先听一组音再提交哦', ''); return; }
+    if (st.answered) {           // 此时按钮是「下一组」
+      newAdvQ();
+      playAdvQ();
+      return;
+    }
+    if (st.input.length !== st.q.notes.length) {
+      setHint(hintAdv, '还有空位没填呢～', 'bad');
+      return;
+    }
+
+    st.answered = true;
+    st.total++;
+
+    var okCount = 0;
+    for (var i = 0; i < st.q.notes.length; i++) {
+      var q = st.q.notes[i], v = st.input[i];
+      if (v && q.sol === v.sol && q.oct === v.oct) okCount++;
+    }
+    var allRight = okCount === st.q.notes.length;
+
+    if (allRight) {
+      st.correct++;
+      st.score += 10;
+      st.streak++;
+      setHint(hintAdv, '全对！' + advText(st.q.notes) + ' 🎉 +10 分', 'good');
+      celebrate();
+      chime(true);
+    } else {
+      st.streak = 0;
+      setHint(hintAdv,
+        '对 ' + okCount + '/' + st.q.notes.length + ' 个 · 正确答案：' +
+        advText(st.q.notes), 'bad');
+      chime(false);
+    }
+
+    renderSlots2();
+    renderStats();
+    bump(scoreEl);
+    answersAdvDone(true);
+    labelAdv.textContent = '再听一次';
+    submitBtn2.textContent = '下一组';
+    submitBtn2.disabled = false;
+  }
+
+  submitBtn2.addEventListener('click', submitAdv);
+
+  clearBtn2.addEventListener('click', function () {
+    var st = state.adv;
+    if (st.answered || !st.q) return;
+    st.input = [];
+    renderSlots2();
+    updateSubmit2();
+    setHint(hintAdv, '已清空，重新填吧～', '');
+  });
+
+  /* ================= 模式切换 ================= */
+  var HINTS = { single: hintSingle, interval: hintInterval, adv: hintAdv };
+
+  function hasPending() {
+    if (MODE === 'single') return state.single.cur >= 0 && !state.single.answered;
+    var st = state[MODE];
+    return !!st.q && !st.answered;
+  }
+
+  function resetMode(mode, msg) {
+    if (mode === 'single') {
+      state.single.cur = -1;
+      state.single.answered = false;
+      answersSingle.classList.remove('done');
+      singleBtns.forEach(function (b) { b.classList.remove('right', 'miss'); });
+      labelSingle.textContent = '听一听';
+      setHint(hintSingle, '点击按钮，听听是哪个音', '');
+    } else if (mode === 'interval') {
+      resetDictation(msg);
+    } else {
+      resetAdv(msg);
+    }
+  }
+
+  tabsEl.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.tab') : null;
+    if (!btn) return;
+    var target = btn.getAttribute('data-mode');
+    if (target === MODE) return;
+
+    if (hasPending()) {
+      tabsEl.classList.remove('shake');
+      void tabsEl.offsetWidth;
+      tabsEl.classList.add('shake');
+      setHint(HINTS[MODE], '这道还没答完，答完再切换哦～', 'bad');
+      return;
+    }
+
+    clearTimeout(timers.single);
+    resetMode(MODE, '点按钮听一组音，按顺序填出唱名');
+
+    MODE = target;
+    Array.prototype.forEach.call(tabBtns, function (b) {
+      b.classList.toggle('on', b.getAttribute('data-mode') === MODE);
+    });
+    for (var m in PANEL_EL) if (PANEL_EL.hasOwnProperty(m)) PANEL_EL[m].hidden = m !== MODE;
+    tipEl.innerHTML = TIPS[MODE];
+
+    if (MODE === 'interval') { refreshMeta(); renderSlots(); }
+    if (MODE === 'adv') { refreshAdvMeta(); renderSlots2(); updateSubmit2(); }
+    if (!STARTED[MODE]) setHint(HINTS[MODE], GATE_HINT, '');
+    renderStats();
+  });
+
+  /* ================= 重新开始 ================= */
+  resetBtn.addEventListener('click', function () {
+    clearTimeout(timers.single);
+    ['single', 'interval', 'adv'].forEach(function (k) {
+      var st = state[k];
+      st.score = 0; st.streak = 0; st.correct = 0; st.total = 0; st.answered = false;
+      STARTED[k] = false;
+      syncStartUI(k);
+    });
+    resetMode('single');
+    resetDictation('点按钮听一组音，按顺序填出唱名');
+    resetAdv('点按钮开始新的一组');
+    setHint(HINTS[MODE], GATE_HINT, '');
+    renderStats();
+  });
+
+  /* ================= 键盘 ================= */
+  var LOW_KEYS = 'qwertyu'.split('');   // 低音区
+  var HIGH_KEYS = 'asdfghj'.split('');  // 高音区
+
+  document.addEventListener('keydown', function (e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Enter') {
+      if (MODE === 'interval' && !submitBtn.disabled) { e.preventDefault(); submitDictation(); }
+      else if (MODE === 'adv' && !submitBtn2.disabled) { e.preventDefault(); submitAdv(); }
+      return;
+    }
+    if (e.key >= '1' && e.key <= '7') {
+      e.preventDefault();
+      var n = parseInt(e.key, 10);
+      if (MODE === 'single') chooseSingle(n - 1);
+      else if (MODE === 'interval') fillSol(n - 1);
+      else fillAdv(4, n - 1);
+      return;
+    }
+    if (MODE === 'adv') {
+      var k = (e.key || '').toLowerCase();
+      var li = LOW_KEYS.indexOf(k), hi = HIGH_KEYS.indexOf(k);
+      if (li >= 0) { e.preventDefault(); fillAdv(3, li); return; }
+      if (hi >= 0) { e.preventDefault(); fillAdv(5, hi); return; }
+    }
+    if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault();
+      if (MODE === 'single') handlePlaySingle();
+      else if (MODE === 'interval') handlePlayInterval();
+      else handlePlayAdv();
+    }
+  });
+
+  /* ================= 初始化 ================= */
+  renderStats();
+  refreshMeta();
+  renderSlots();
+  refreshAdvMeta();
+  renderSlots2();
+  syncStartUI('single');
+  syncStartUI('interval');
+  syncStartUI('adv');
+  tipEl.innerHTML = TIPS[MODE];
+  setHint(hintSingle, GATE_HINT, '');
+})();
+</script>
+</body>
+</html>
